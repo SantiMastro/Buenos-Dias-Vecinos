@@ -61,6 +61,7 @@ namespace BuenosDias.Simulation
         private readonly System.Random random;
 
         private float pauseLeft;
+        private float graceLeft;
         private int secondChancesLeft;
 
         /// <summary>Estado de la cadena.</summary>
@@ -96,6 +97,7 @@ namespace BuenosDias.Simulation
             this.random = random;
 
             LinkCount = Mathf.Max(1, setup.ChainLinks);
+            graceLeft = config.OpeningGraceSeconds;
             Current = NewAttempt();
         }
 
@@ -112,6 +114,14 @@ namespace BuenosDias.Simulation
             if (State != SkillcheckSessionState.EnCurso) return default;
 
             if (Current == null) return Pause(deltaTime);
+
+            // Gracia de apertura: el toque sobrante de quien insistía con el timbre
+            // no se come el primer eslabón. La aguja sigue corriendo igual.
+            if (graceLeft > 0f)
+            {
+                graceLeft -= deltaTime;
+                pressed = false;
+            }
 
             if (pressed) Current.PressWithin(deltaTime);
             else Current.Advance(deltaTime);

@@ -36,6 +36,12 @@ namespace BuenosDias.Gameplay
         /// </summary>
         public float SunsetProgress => clock?.SunsetProgress ?? 0f;
 
+        /// <summary>
+        /// Conversiones acumuladas del día, aunque después se hayan ido seguidores.
+        /// Es lo que decide la ascensión; el puntaje sigue siendo la comitiva.
+        /// </summary>
+        public int Converts => skillcheck != null ? skillcheck.Converts : 0;
+
         /// <summary>Si el día ya terminó.</summary>
         public bool IsOver => clock != null && clock.IsOver;
 
@@ -60,6 +66,13 @@ namespace BuenosDias.Gameplay
 
         /// <summary>Avisa cada cuadro cuánto queda. Lo escucha la barra de la fase 8.</summary>
         public event System.Action<float> RemainingChanged;
+
+        /// <summary>
+        /// Una puerta le sumó (positivo) o le restó (negativo) segundos al día, de
+        /// golpe. Es lo que la barra anima; el descuento normal de cada cuadro no
+        /// pasa por acá.
+        /// </summary>
+        public event System.Action<float> TimeAdjusted;
 
         private void Awake()
         {
@@ -89,6 +102,11 @@ namespace BuenosDias.Gameplay
         {
             if (clock.IsOver) return;
 
+            // Con la puerta abierta el día se congela: aro, réplica entre eslabones
+            // y el cierre. El QTE se juega contra la aguja, no contra el reloj; lo
+            // que la puerta gana o pierde se cobra igual al terminar (OnDoorFinished).
+            if (skillcheck.IsBusy) return;
+
             bool ended = clock.Advance(Time.deltaTime);
             RemainingChanged?.Invoke(clock.Remaining);
 
@@ -102,6 +120,7 @@ namespace BuenosDias.Gameplay
         private void OnDoorFinished(SkillcheckResult result)
         {
             clock.Add(result.TimeDelta);
+            if (Mathf.Abs(result.TimeDelta) > 0.01f) TimeAdjusted?.Invoke(result.TimeDelta);
             RemainingChanged?.Invoke(clock.Remaining);
 
             if (clock.IsOver) DayEnded?.Invoke(skillcheck.Followers);

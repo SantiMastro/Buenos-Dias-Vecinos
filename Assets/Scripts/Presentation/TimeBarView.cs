@@ -76,8 +76,46 @@ namespace BuenosDias.Presentation
         [Tooltip("Parpadeos por segundo cuando queda poco tiempo.")]
         [SerializeField, Range(0.5f, 12f)] private float blinkHertz = 2.5f;
 
+        [Header("Ganar tiempo (estilo corazones de Zelda)")]
+        [Tooltip("Color del bloque que se gana: aparece VACÍO en gris y después el " +
+                 "relleno lo va llenando.")]
+        [SerializeField] private Color gainBlockColor = new Color32(0x8E, 0x89, 0xA6, 0xFF);
+
+        [Tooltip("Columna brillante en la punta del relleno mientras llena el bloque.")]
+        [SerializeField] private Color gainEdgeColor = new Color32(0xFF, 0xF6, 0xC8, 0xFF);
+
+        [Tooltip("Segundos que el bloque gris se queda vacío antes de empezar a llenarse.")]
+        [SerializeField, Min(0f)] private float gainHoldSeconds = 0.3f;
+
+        [Tooltip("Segundos que tarda el relleno en llenar el bloque gris.")]
+        [SerializeField, Min(0.05f)] private float gainFillSeconds = 0.8f;
+
+        [Tooltip("De a cuántos píxeles avanza el relleno: escalones, como los " +
+                 "cuartos de corazón. 1 = continuo.")]
+        [SerializeField, Range(1, 8)] private int gainStepPixels = 2;
+
+        [Header("Perder tiempo")]
+        [Tooltip("Color del tramo que se pierde: queda marcado y después se vacía.")]
+        [SerializeField] private Color lossBlockColor = new Color32(0xA8, 0x45, 0x5A, 0xFF);
+
+        [Tooltip("Segundos que el tramo perdido se queda marcado antes de vaciarse.")]
+        [SerializeField, Min(0f)] private float lossHoldSeconds = 0.35f;
+
+        [Tooltip("Segundos que tarda el tramo perdido en vaciarse.")]
+        [SerializeField, Min(0.05f)] private float lossDrainSeconds = 0.5f;
+
+        private enum BarAnimation { Ninguna, Gana, Pierde }
+
         private Sprite pixel;
         private Sprite pixelFromLeft;
+        private SpriteRenderer block;
+        private SpriteRenderer edge;
+
+        private BarAnimation barAnimation;
+        private float animationTime;
+        private float shownSeconds;
+        private float fromSeconds;
+        private float ghostSeconds;
 
         private void Awake()
         {
@@ -96,12 +134,66 @@ namespace BuenosDias.Presentation
                 Color.white, ProjectConstants.PixelsPerUnit, 4, new Vector2(0f, 0.5f));
             Dress(track, pixel);
             Dress(fill, pixelFromLeft);
+
+            // El bloque y la punta van en el MISMO orden que el relleno y nunca se le
+            // superponen: cada uno ocupa su propio tramo de píxeles, así que no
+            // depende de cómo Unity desempate dos sprites del mismo orden.
+            block = Segment("Bloque de tiempo");
+            edge = Segment("Punta del relleno");
+            edge.color = gainEdgeColor;
+        }
+
+        private void OnEnable()
+        {
+            if (director != null) director.TimeAdjusted += OnTimeAdjusted;
+        }
+
+        private void OnDisable()
+        {
+            if (director != null) director.TimeAdjusted -= OnTimeAdjusted;
         }
 
         private void OnDestroy()
         {
             SolidSprite.Dispose(pixel);
             SolidSprite.Dispose(pixelFromLeft);
+        }
+
+        private SpriteRenderer Segment(string label)
+        {
+            var go = new GameObject(label);
+            go.transform.SetParent(fill.transform.parent, false);
+            go.transform.localPosition = fill.transform.localPosition;
+
+            var renderer = go.AddComponent<SpriteRenderer>();
+            renderer.sharedMaterial = fill.sharedMaterial;
+            renderer.sortingLayerID = fill.sortingLayerID;
+            renderer.sortingOrder = fill.sortingOrder;
+            Dress(renderer, pixelFromLeft);
+            renderer.enabled = false;
+            return renderer;
+        }
+
+        /// <summary>
+        /// Una puerta movió el reloj de golpe. Se parte de lo que la barra MUESTRA,
+        /// no del reloj: si llega otra puerta en medio de una animación, la nueva
+        /// arranca desde donde iba la anterior y no salta.
+        /// </summary>
+        private void OnTimeAdjusted(float delta)
+        {
+            animationTime = 0f;
+
+            if (delta > 0f)
+            {
+                barAnimation = BarAnimation.Gana;
+                fromSeconds = shownSeconds;
+                return;
+            }
+
+            ghostSeconds = barAnimation == BarAnimation.Pierde
+                ? Mathf.Max(ghostSeconds, shownSeconds)
+                : shownSeconds;
+            barAnimation = BarAnimation.Pierde;
         }
 
         private void Dress(SpriteRenderer renderer, Sprite sprite)
@@ -122,17 +214,33 @@ namespace BuenosDias.Presentation
             Show(frame, playing);
             Show(sunIcon, playing);
             Show(moonIcon, playing);
-            if (!playing) return;
+            if (!playing)
+            {
+                block.enabled = false;
+                edge.enabled = false;
+                return;
+            }
 
             AnchorToTop();
+            track.size = Units(widthPixels, heightPixels);
 
-            float fraction = Mathf.Clamp01(
-                director.Remaining / Mathf.Max(1f, gameConfig.DayDurationSeconds));
+            float remaining = director.Remaining;
+            animationTime += Time.deltaTime;
 
             // A píxeles ENTEROS: media barra de píxel no existe en esta grilla.
-            float filled = Mathf.Round(widthPixels * fraction);
+            int filled;
+            switch (barAnimation)
+            {
+                case BarAnimation.Gana: filled = AnimateGain(remaining); break;
+                case BarAnimation.Pierde: filled = AnimateLoss(remaining); break;
+                default:
+                    shownSeconds = remaining;
+                    filled = PixelsFor(remaining);
+                    block.enabled = false;
+                    edge.enabled = false;
+                    break;
+            }
 
-            track.size = Units(widthPixels, heightPixels);
             fill.size = Units(filled, heightPixels);
 
             // El relleno nace en el borde izquierdo del riel y se vacía desde la
@@ -142,6 +250,98 @@ namespace BuenosDias.Presentation
                 Units(-widthPixels * 0.5f, 0f).x, 0f, 0f);
 
             fill.color = ColorNow();
+        }
+
+        /// <summary>
+        /// Como los corazones de Zelda: el tramo ganado aparece VACÍO, en gris, se
+        /// queda un instante para que se lea cuánto se ganó y después el relleno lo
+        /// llena de a escalones, con una columna brillante en la punta.
+        ///
+        /// El destino es el reloj de AHORA, no el de cuando se ganó: si el día
+        /// sigue corriendo mientras se llena, el bloque se achica con él y la barra
+        /// nunca muestra tiempo que ya no hay.
+        /// </summary>
+        private int AnimateGain(float remaining)
+        {
+            int fromPx = Mathf.Min(PixelsFor(fromSeconds), PixelsFor(remaining));
+            int targetPx = PixelsFor(remaining);
+
+            float t = (animationTime - gainHoldSeconds) / gainFillSeconds;
+            if (t >= 1f || targetPx <= fromPx)
+            {
+                barAnimation = BarAnimation.Ninguna;
+                shownSeconds = remaining;
+                block.enabled = false;
+                edge.enabled = false;
+                return targetPx;
+            }
+
+            int filledPx = fromPx;
+            bool filling = t > 0f;
+            if (filling)
+            {
+                // Arranca rápido y se asienta al final: se lee como que "carga".
+                float eased = 1f - (1f - t) * (1f - t);
+                int step = Mathf.Max(1, gainStepPixels);
+                int gained = Mathf.FloorToInt((targetPx - fromPx) * eased / step) * step;
+                filledPx = Mathf.Min(targetPx, fromPx + gained);
+            }
+
+            shownSeconds = Mathf.Lerp(0f, gameConfig.DayDurationSeconds, filledPx / Mathf.Max(1f, widthPixels));
+
+            int edgeWidth = filling && filledPx < targetPx ? 1 : 0;
+            Place(edge, filledPx, edgeWidth);
+
+            block.color = gainBlockColor;
+            Place(block, filledPx + edgeWidth, targetPx - filledPx - edgeWidth);
+            return filledPx;
+        }
+
+        /// <summary>
+        /// El tramo perdido no desaparece de golpe: queda marcado en rojo un
+        /// instante y después se vacía hacia el relleno, para que se vea cuánto
+        /// costó la puerta.
+        /// </summary>
+        private int AnimateLoss(float remaining)
+        {
+            shownSeconds = remaining;
+            int filledPx = PixelsFor(remaining);
+            edge.enabled = false;
+
+            float t = Mathf.Clamp01((animationTime - lossHoldSeconds) / lossDrainSeconds);
+            int ghostPx = Mathf.RoundToInt(Mathf.Lerp(PixelsFor(ghostSeconds), filledPx, t));
+
+            if (t >= 1f || ghostPx <= filledPx)
+            {
+                barAnimation = BarAnimation.Ninguna;
+                block.enabled = false;
+                return filledPx;
+            }
+
+            block.color = lossBlockColor;
+            Place(block, filledPx, ghostPx - filledPx);
+            return filledPx;
+        }
+
+        private int PixelsFor(float seconds)
+        {
+            float fraction = Mathf.Clamp01(seconds / Mathf.Max(1f, gameConfig.DayDurationSeconds));
+            return Mathf.RoundToInt(widthPixels * fraction);
+        }
+
+        /// <summary>Coloca un tramo por su borde izquierdo, en píxeles desde el inicio del riel.</summary>
+        private void Place(SpriteRenderer segment, int startPixels, int widthPx)
+        {
+            if (widthPx <= 0)
+            {
+                segment.enabled = false;
+                return;
+            }
+
+            segment.enabled = true;
+            segment.size = Units(widthPx, heightPixels);
+            segment.transform.localPosition = new Vector3(
+                Units(-widthPixels * 0.5f + startPixels, 0f).x, 0f, 0f);
         }
 
         /// <summary>

@@ -140,6 +140,26 @@ namespace BuenosDias.Presentation
             Show(false);
         }
 
+        /// <summary>
+        /// Deja pintadas de antemano la pista y el contorno de cada forma, y su
+        /// geometría calculada. Se hace al cargar la escena, cuando nadie juega
+        /// todavía: antes se pagaba en el cuadro en que se abría la primera puerta
+        /// con esa forma, hasta ~40 ms con la estrella, y se sentía como un tirón.
+        /// </summary>
+        private void Start()
+        {
+            if (painter == null) return;
+
+            foreach (SkillcheckShape each in (SkillcheckShape[])System.Enum.GetValues(typeof(SkillcheckShape)))
+            {
+                if (each == SkillcheckShape.Circulo) continue;
+
+                ArcPainter.Prewarm(each, textureSize);
+                ShapeRing(each);
+                ShapeOutline(each);
+            }
+        }
+
         private void OnEnable()
         {
             if (runner == null) return;

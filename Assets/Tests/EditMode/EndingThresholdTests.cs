@@ -4,12 +4,13 @@ using NUnit.Framework;
 namespace BuenosDias.Tests
 {
     /// <summary>
-    /// Qué final sale según la gente que queda atrás al caer la noche.
+    /// Qué final sale al caer la noche. Cada final lee SU número:
+    /// la crucifixión mira la comitiva que queda atrás, y la ascensión mira las
+    /// conversiones totales del día.
     ///
-    /// Estos tests existen por un bug real: el juego resolvía el final con las
-    /// CONVERSIONES ACUMULADAS en vez de con la comitiva que quedaba. Quien
-    /// convertía 10 y perdía 3 en el camino veía la ascensión con 7 personas
-    /// atrás, y el cartel decía 10.
+    /// La ascensión antes se medía con la comitiva, y quien convertía 10 y perdía
+    /// 3 en el camino no ascendía: en la práctica hacían falta ~15 conversiones.
+    /// Desde el playtest de diciembre alcanzan 10 conversiones.
     /// </summary>
     public sealed class EndingThresholdTests
     {
@@ -18,15 +19,15 @@ namespace BuenosDias.Tests
         {
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
 
-            Assert.AreEqual(EndingKind.Crucifixion, config.ResolveEnding(0, null));
+            Assert.AreEqual(EndingKind.Crucifixion, config.ResolveEnding(0, 0, null));
         }
 
         [Test]
-        public void Con_la_comitiva_completa_sale_la_ascension()
+        public void Con_diez_conversiones_sale_la_ascension()
         {
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
 
-            Assert.AreEqual(EndingKind.Ascension, config.ResolveEnding(10, null));
+            Assert.AreEqual(EndingKind.Ascension, config.ResolveEnding(10, 10, null));
         }
 
         [Test]
@@ -34,23 +35,37 @@ namespace BuenosDias.Tests
         {
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
 
-            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(5, null));
+            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(5, 5, null));
         }
 
         /// <summary>
-        /// El corazón del bug: el número que se le pasa CAMBIA el final. Diez
-        /// conversiones daban ascensión donde siete seguidores dan la noche, así
-        /// que pasar el número equivocado no era un detalle de presentación.
+        /// El corazón del cambio: perder seguidores en el camino ya no quita la
+        /// ascensión. Diez conversiones con siete atrás ascienden.
         /// </summary>
         [Test]
-        public void Perder_seguidores_en_el_camino_cambia_el_final()
+        public void Perder_seguidores_en_el_camino_no_quita_la_ascension()
         {
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
 
-            Assert.AreEqual(EndingKind.Ascension, config.ResolveEnding(10, null),
-                "Diez atrás es ascensión.");
-            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(7, null),
-                "Siete atrás no lo es, aunque hayan sido diez conversiones.");
+            Assert.AreEqual(EndingKind.Ascension, config.ResolveEnding(7, 10, null),
+                "Diez conversiones ascienden aunque queden siete atrás.");
+        }
+
+        [Test]
+        public void Nueve_conversiones_no_alcanzan_aunque_haya_comitiva()
+        {
+            GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
+
+            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(9, 9, null));
+        }
+
+        /// <summary>Quedarse solo crucifica, por más conversiones que haya habido.</summary>
+        [Test]
+        public void Sin_nadie_atras_crucifica_aunque_haya_convertido_diez()
+        {
+            GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
+
+            Assert.AreEqual(EndingKind.Crucifixion, config.ResolveEnding(0, 10, null));
         }
 
         [Test]
@@ -59,7 +74,7 @@ namespace BuenosDias.Tests
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
             ReligionDefinition terrenal = ConfigFactory.Religion(canAscend: false);
 
-            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(20, terrenal));
+            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(20, 20, terrenal));
         }
 
         [Test]
@@ -68,7 +83,7 @@ namespace BuenosDias.Tests
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 1, ascensionAtLeast: 10);
             ReligionDefinition celestial = ConfigFactory.Religion(canAscend: true);
 
-            Assert.AreEqual(EndingKind.Ascension, config.ResolveEnding(20, celestial));
+            Assert.AreEqual(EndingKind.Ascension, config.ResolveEnding(20, 20, celestial));
         }
 
         [Test]
@@ -76,8 +91,8 @@ namespace BuenosDias.Tests
         {
             GameConfig config = ConfigFactory.Game(crucifixionBelow: 3, ascensionAtLeast: 10);
 
-            Assert.AreEqual(EndingKind.Crucifixion, config.ResolveEnding(2, null));
-            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(3, null));
+            Assert.AreEqual(EndingKind.Crucifixion, config.ResolveEnding(2, 2, null));
+            Assert.AreEqual(EndingKind.SeHizoDeNoche, config.ResolveEnding(3, 3, null));
         }
     }
 }

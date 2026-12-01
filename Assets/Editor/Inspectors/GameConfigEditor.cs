@@ -41,18 +41,22 @@ namespace BuenosDias.EditorTools.Inspectors
             EditorGUILayout.LabelField("Finales", EditorStyles.boldLabel);
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
+                int ascension = config.AscensionAtLeast;
                 Row("0 conversiones", DescribeEnding(config, 0));
                 Row("5 conversiones", DescribeEnding(config, 5));
-                Row("15 conversiones", DescribeEnding(config, 15));
+                Row($"{ascension} conversiones", DescribeEnding(config, ascension));
                 EditorGUILayout.LabelField(
-                    "Con una religión que no puede ascender, 15 cae en Se hizo de noche.",
-                    EditorStyles.miniLabel);
+                    $"La ascensión cuenta conversiones totales; la crucifixión, la comitiva " +
+                    $"que queda. Con una religión que no puede ascender, {ascension} cae en " +
+                    "Se hizo de noche.",
+                    EditorStyles.wordWrappedMiniLabel);
             }
         }
 
+        /// <summary>Supone que no se perdió a nadie: comitiva = conversiones.</summary>
         private static string DescribeEnding(GameConfig config, int converts)
         {
-            EndingKind ending = config.ResolveEnding(converts, null);
+            EndingKind ending = config.ResolveEnding(converts, converts, null);
             return ending switch
             {
                 EndingKind.Crucifixion => "Crucifixión",

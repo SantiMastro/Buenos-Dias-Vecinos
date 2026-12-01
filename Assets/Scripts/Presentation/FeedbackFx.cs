@@ -31,11 +31,35 @@ namespace BuenosDias.Presentation
         private static readonly Color Sweat = new Color32(0x8F, 0xDA, 0xF7, 0xFF);
         private static readonly Color Gloom = new Color32(0x6A, 0x5A, 0xB0, 0xFF);
         private static readonly Color Anger = new Color32(0xE8, 0x38, 0x3D, 0xFF);
+        private static readonly Color32 VeinRed = new Color32(0xEC, 0x3A, 0x42, 0xFF);
         private static readonly Color Gain = new Color32(0x3D, 0xBE, 0x5B, 0xFF);
 
         private static readonly string[] NoteRows = { "..##.", "..#.#", "..#..", "###..", "###.." };
         private static readonly string[] DropRows = { "..#..", "..#..", ".###.", "#####", "#####", ".###." };
-        private static readonly string[] VeinRows = { "##.##", "#...#", ".....", "#...#", "##.##" };
+        /// <summary>
+        /// La venita 💢: cuatro "L" de 2 px de grosor con la esquina hacia el
+        /// CENTRO y redondeada por fuera, separadas por una cruz vacía de 3 px.
+        /// 11 × 11.
+        ///
+        /// Historia: la de 5 × 5 con trazo de 1 px no se leía en el playtest. La
+        /// primera versión agrandada tenía las esquinas hacia AFUERA y se leía
+        /// como una ventanita; con la esquina hacia adentro se lee como la vena del
+        /// animé. Se eligió sobre una lámina de variantes (fila 5).
+        /// </summary>
+        private static readonly string[] VeinRows =
+        {
+            "..##...##..",
+            "..##...##..",
+            ".###...###.",
+            "###.....###",
+            "...........",
+            "...........",
+            "...........",
+            "###.....###",
+            ".###...###.",
+            "..##...##..",
+            "..##...##.."
+        };
         private static readonly string[] GloomRows = { "#", "#", "#", "#", "#", "#" };
         private static readonly string[] WindRows = { "########" };
         private static readonly string[] SparkRows = { "##", "##" };
@@ -150,9 +174,11 @@ namespace BuenosDias.Presentation
 
             if (empty) return;
 
-            var vein = new Vector2(door.x + Px(10f), door.y + Px(64f));
-            Spawn(Get("vein", VeinRows), vein, Vector2.zero, 0f, 0.35f, 0f, Anger, 0.8f);
-            Spawn(Get("vein", VeinRows), vein, Vector2.zero, 0f, 0.7f, 0.45f, Anger, 0.6f);
+            // Dos pulsos: un golpe corto y uno más largo que se queda a leerse. La
+            // vena ya viene pintada en rojo (ver Vein), así que el tinte es blanco.
+            var vein = new Vector2(door.x + Px(10f), door.y + Px(70f));
+            Spawn(Vein(), vein, Vector2.zero, 0f, 0.5f, 0f, Color.white, 0.8f);
+            Spawn(Vein(), vein, Vector2.zero, 0f, 0.9f, 0.6f, Color.white, 0.6f);
         }
 
         /// <summary>
@@ -275,6 +301,34 @@ namespace BuenosDias.Presentation
             if (Cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
 
             Sprite sprite = PixelSprite.FromRows(Outline(rows), new Vector2(0.5f, 0.5f), Paint);
+            Cache[key] = sprite;
+            return sprite;
+        }
+
+        /// <summary>
+        /// La venita: rojo con borde oscuro de 1 px.
+        ///
+        /// ⚠️ Los colores van horneados en el sprite y se dibuja con tinte blanco: el
+        /// tinte del renderer multiplica TODO, y teñido de rojo el borde saldría
+        /// bordo en vez del violeta oscuro de la paleta que se eligió.
+        ///
+        /// Se probó un segundo anillo crema por fuera para despegarla del fondo: se
+        /// leía, pero quedaba feo, y con la forma nueva no hace falta.
+        /// </summary>
+        private static Sprite Vein()
+        {
+            const string key = "vein";
+            if (Cache.TryGetValue(key, out Sprite cached) && cached != null) return cached;
+
+            Sprite sprite = PixelSprite.FromRows(Outline(VeinRows), new Vector2(0.5f, 0.5f), cell =>
+            {
+                switch (cell)
+                {
+                    case '#': return VeinRed;
+                    case 'o': return Edge;
+                    default: return default;
+                }
+            });
             Cache[key] = sprite;
             return sprite;
         }

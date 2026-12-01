@@ -164,25 +164,83 @@ namespace BuenosDias.Presentation
         {
             if (sweep <= 0f || toInward <= fromInward) return;
 
+            float[] inwardField = InwardField(shape, size);
+            float[] angleField = AngleField(size);
+
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                float inward = inwardField[i];
+                if (inward < fromInward || inward >= toInward) continue;
+
+                // El ángulo sale de la dirección desde el centro, igual que en el aro.
+                if (Mathf.Repeat(angleField[i] - startAngle, TwoPi) >= sweep) continue;
+
+                pixels[i] = color;
+            }
+        }
+
+        // --- campos precalculados ---------------------------------------------
+
+        // ⚠️ Medido en el editor: calcular la distancia al borde píxel por píxel
+        // costaba hasta 14 ms POR ESLABÓN con la estrella (10 lados × 16 384
+        // píxeles × 2 pasadas), y la primera vez que salía cada forma se sumaban
+        // otros ~28 ms de pista y contorno. Eso caía justo al abrirse la puerta y se
+        // sentía como un tirón. La geometría no cambia nunca, así que se calcula una
+        // vez por forma y después pintar es leer una tabla.
+        //
+        // Son floats y no objetos de Unity: sobreviven sin problema a la recarga de
+        // dominio apagada.
+
+        private static readonly System.Collections.Generic.Dictionary<(SkillcheckShape, int), float[]>
+            InwardFields = new System.Collections.Generic.Dictionary<(SkillcheckShape, int), float[]>();
+
+        private static readonly System.Collections.Generic.Dictionary<int, float[]> AngleFields =
+            new System.Collections.Generic.Dictionary<int, float[]>();
+
+        /// <summary>
+        /// Deja calculada la geometría de una forma, para que la primera puerta que
+        /// la use no pague el cálculo. Se llama mientras se elige religión.
+        /// </summary>
+        public static void Prewarm(SkillcheckShape shape, int size)
+        {
+            InwardField(shape, size);
+            AngleField(size);
+        }
+
+        /// <summary>Distancia hacia adentro del borde de la forma, por píxel.</summary>
+        private static float[] InwardField(SkillcheckShape shape, int size)
+        {
+            if (InwardFields.TryGetValue((shape, size), out float[] cached)) return cached;
+
+            float middle = size * 0.5f;
+            var field = new float[size * size];
             for (int y = 0; y < size; y++)
             {
-                float dy = y + 0.5f - center;
-
+                float dy = y + 0.5f - middle;
                 for (int x = 0; x < size; x++)
-                {
-                    float dx = x + 0.5f - center;
-
-                    float inward = SkillcheckShapeGeometry.InwardDistance(shape, dx, dy);
-                    if (inward < fromInward || inward >= toInward) continue;
-
-                    // El ángulo sale de la dirección desde el centro, igual que en el aro.
-                    float angle = Mathf.Atan2(dx, dy);
-
-                    if (Mathf.Repeat(angle - startAngle, TwoPi) >= sweep) continue;
-
-                    pixels[y * size + x] = color;
-                }
+                    field[y * size + x] = SkillcheckShapeGeometry.InwardDistance(shape, x + 0.5f - middle, dy);
             }
+
+            InwardFields[(shape, size)] = field;
+            return field;
+        }
+
+        /// <summary>Ángulo desde el centro, cero arriba y horario, por píxel. No depende de la forma.</summary>
+        private static float[] AngleField(int size)
+        {
+            if (AngleFields.TryGetValue(size, out float[] cached)) return cached;
+
+            float middle = size * 0.5f;
+            var field = new float[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                float dy = y + 0.5f - middle;
+                for (int x = 0; x < size; x++)
+                    field[y * size + x] = Mathf.Atan2(x + 0.5f - middle, dy);
+            }
+
+            AngleFields[size] = field;
+            return field;
         }
 
         /// <summary>

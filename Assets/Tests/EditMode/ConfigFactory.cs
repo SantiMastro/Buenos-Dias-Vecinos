@@ -33,12 +33,17 @@ namespace BuenosDias.Tests
             return config;
         }
 
-        /// <summary>Config de skillcheck. Los defaults son los de la spec.</summary>
-        public static SkillcheckConfig Skillcheck(float minimumWidth = 0.12f)
+        /// <summary>
+        /// Config de skillcheck. Los defaults son los de la spec, salvo la gracia
+        /// anti-mash, que viene APAGADA: los tests que aprietan en el primer cuadro
+        /// miden el eslabón, no la gracia. La gracia tiene sus propios tests.
+        /// </summary>
+        public static SkillcheckConfig Skillcheck(float minimumWidth = 0.12f, float openingGrace = 0f)
         {
             var config = ScriptableObject.CreateInstance<SkillcheckConfig>();
             var so = new SerializedObject(config);
             so.FindProperty("minimumWidthRadians").floatValue = minimumWidth;
+            so.FindProperty("openingGraceSeconds").floatValue = openingGrace;
             so.ApplyModifiedPropertiesWithoutUndo();
             return config;
         }

@@ -204,8 +204,16 @@ namespace BuenosDias.Presentation
         {
             if (timeLabel == null) return;
 
-            timeLabel.SetText(Mathf.CeilToInt(Mathf.Max(0f, remaining)).ToString());
+            // Llega cada cuadro, pero el número cambia una vez por segundo: armar el
+            // string solo cuando cambia evita basura por cuadro para el recolector.
+            int seconds = Mathf.CeilToInt(Mathf.Max(0f, remaining));
+            if (seconds == shownSeconds) return;
+
+            shownSeconds = seconds;
+            timeLabel.SetText(seconds.ToString());
         }
+
+        private int shownSeconds = -1;
 
         private void OnFollowersChanged(int followers)
         {

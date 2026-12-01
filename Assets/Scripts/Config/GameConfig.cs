@@ -83,11 +83,14 @@ namespace BuenosDias.Config
         [SerializeField, Min(1)] private int convertsForMaxDifficulty = 14;
 
         [Header("Finales")]
-        [Tooltip("Con MENOS conversiones que esto, final de crucifixión. " +
-                 "Con 1 significa que solo el cero lo dispara.")]
+        [Tooltip("Con MENOS seguidores atrás que esto al caer la noche, final de " +
+                 "crucifixión. Con 1 significa que solo el cero lo dispara.")]
         [SerializeField, Min(0)] private int crucifixionBelow = 1;
 
-        [Tooltip("Desde esta cantidad de conversiones, final de ascensión.")]
+        [Tooltip("Desde esta cantidad de CONVERSIONES TOTALES del día, final de " +
+                 "ascensión, aunque después se hayan ido seguidores al fallar.\n\n" +
+                 "Antes se medía con la comitiva que quedaba, y en la práctica hacían " +
+                 "falta ~15 conversiones para ver la ascensión con 10.")]
         [SerializeField, Min(1)] private int ascensionAtLeast = 10;
 
         [Header("Catálogos")]
@@ -148,6 +151,9 @@ namespace BuenosDias.Config
 
         /// <summary>Conversiones necesarias para la dificultad máxima.</summary>
         public int ConvertsForMaxDifficulty => convertsForMaxDifficulty;
+
+        /// <summary>Conversiones totales del día desde las que se asciende.</summary>
+        public int AscensionAtLeast => ascensionAtLeast;
 
         /// <summary>Religiones disponibles.</summary>
         public IReadOnlyList<ReligionDefinition> Religions => religions;
@@ -225,18 +231,23 @@ namespace BuenosDias.Config
         /// ascender por más gente que junte, y en ese caso cae en el final
         /// intermedio.
         ///
-        /// ⚠️ <paramref name="followers"/> es la COMITIVA que queda al caer la
-        /// noche, no las conversiones acumuladas. Quien pierde seguidores en el
-        /// camino tiene que caer al final que le corresponde por lo que le quedó.
+        /// ⚠️ Son DOS números distintos y cada final lee el suyo:
+        /// <list type="bullet">
+        /// <item>La crucifixión mira <paramref name="followers"/>, la COMITIVA que
+        /// queda al caer la noche: quedarse solo es lo que te crucifica.</item>
+        /// <item>La ascensión mira <paramref name="converts"/>, las CONVERSIONES
+        /// TOTALES del día: diez almas convertidas alcanzan, aunque después se
+        /// hayan ido algunas.</item>
+        /// </list>
         /// </summary>
-        public EndingKind ResolveEnding(int followers, ReligionDefinition religion)
+        public EndingKind ResolveEnding(int followers, int converts, ReligionDefinition religion)
         {
             if (forceEnding != EndingOverride.Ninguno) return Forced();
 
             if (followers < crucifixionBelow) return EndingKind.Crucifixion;
 
             bool canAscend = religion == null || religion.CanAscend;
-            if (followers >= ascensionAtLeast && canAscend) return EndingKind.Ascension;
+            if (converts >= ascensionAtLeast && canAscend) return EndingKind.Ascension;
 
             return EndingKind.SeHizoDeNoche;
         }

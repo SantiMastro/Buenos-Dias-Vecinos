@@ -230,13 +230,16 @@ namespace BuenosDias.Presentation
         /// Todas las filas miden lo mismo —puesto a 2, iniciales al ancho, puntaje a
         /// 4— y los carteles van centrados: con la fuente monoespaciada, eso alcanza
         /// para que las columnas queden alineadas sin alinear nada.
+        ///
+        /// Es <c>internal</c> porque la tabla de la selección
+        /// (<see cref="ReligionScreenView"/>) usa el mismo formato.
         /// </summary>
-        private static string RowText(int rank, HighscoreEntry entry, int width)
+        internal static string RowText(int rank, HighscoreEntry entry, int width)
         {
             return $"{rank + 1,2}. {Fit(entry.Initials, width)} {entry.Score,4}";
         }
 
-        private static string EmptyRowText(int rank, int width)
+        internal static string EmptyRowText(int rank, int width)
         {
             return $"{rank + 1,2}. {new string(PendingGlyph, width)} {string.Empty,4}";
         }

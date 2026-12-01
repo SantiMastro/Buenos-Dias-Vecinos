@@ -184,10 +184,10 @@ namespace BuenosDias.Gameplay
         }
 
         /// <summary>
-        /// <paramref name="followers"/> es la comitiva que queda al caer la noche,
-        /// no las conversiones acumuladas: los umbrales de los finales y el número
-        /// que muestra la cinemática tienen que leer el MISMO valor, y el que vale
-        /// es la gente que sigue ahí.
+        /// <paramref name="followers"/> es la comitiva que queda al caer la noche:
+        /// es el puntaje y el número que muestra la cinemática. La ascensión, en
+        /// cambio, la deciden las conversiones totales del día (ver
+        /// <see cref="GameConfig.ResolveEnding"/>).
         /// </summary>
         private void OnDayEnded(int followers)
         {
@@ -195,7 +195,7 @@ namespace BuenosDias.Gameplay
             // QTE quedaba dibujado encima de la cinemática del final.
             preacher.EndDay();
 
-            Ending = gameConfig.ResolveEnding(followers, Religion);
+            Ending = gameConfig.ResolveEnding(followers, day.Converts, Religion);
 
             if (!run.Finish()) return;
             EndingReached?.Invoke(Ending, followers);

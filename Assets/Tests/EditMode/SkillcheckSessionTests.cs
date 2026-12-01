@@ -13,9 +13,10 @@ namespace BuenosDias.Tests
     {
         private const float Frame = 1f / 60f;
 
-        private static SkillcheckSession Build(out SkillcheckConfig config, int links = 1)
+        private static SkillcheckSession Build(
+            out SkillcheckConfig config, int links = 1, float openingGrace = 0f)
         {
-            config = ConfigFactory.Skillcheck();
+            config = ConfigFactory.Skillcheck(openingGrace: openingGrace);
             return new SkillcheckSession(
                 config, new SkillcheckSetup(0.5f, 2f, links), FixedRandom.AlwaysOpens);
         }
@@ -131,6 +132,44 @@ namespace BuenosDias.Tests
 
             Assert.AreEqual(1, session.GoodHits);
             Assert.AreEqual(1, session.PerfectHits);
+        }
+
+        /// <summary>
+        /// El toque sobrante de quien insistía con el timbre cae justo al abrirse la
+        /// puerta. Sin la gracia, eso era errar el primer eslabón sin querer.
+        /// </summary>
+        [Test]
+        public void Durante_la_gracia_de_apertura_el_boton_se_ignora()
+        {
+            SkillcheckSession session = Build(out _, links: 1, openingGrace: 0.25f);
+
+            SkillcheckSessionTick tick = session.Advance(Frame, true);
+
+            Assert.IsFalse(tick.LinkResolved, "el toque sobrante no resuelve el eslabón");
+            Assert.AreEqual(SkillcheckSessionState.EnCurso, session.State);
+            Assert.Greater(session.Current.NeedleAngle, 0f, "la aguja sigue corriendo");
+        }
+
+        [Test]
+        public void Pasada_la_gracia_el_boton_vuelve_a_contar()
+        {
+            SkillcheckSession session = Build(out _, links: 1, openingGrace: 0.25f);
+            PressPerfect(session);
+
+            Assert.AreEqual(SkillcheckSessionState.Convertido, session.State);
+        }
+
+        /// <summary>La gracia es solo de apertura: entre eslabones ya está la pausa.</summary>
+        [Test]
+        public void La_gracia_no_se_repite_en_el_eslabon_siguiente()
+        {
+            SkillcheckSession session = Build(out SkillcheckConfig config, links: 2, openingGrace: 0.25f);
+            PressPerfect(session);
+            RunPause(session, config.ChainPauseSeconds + Frame);
+
+            session.Advance(0f, true); // apretar antes de la zona, ya sin gracia
+
+            Assert.AreEqual(SkillcheckSessionState.Rechazado, session.State);
         }
 
         [Test]

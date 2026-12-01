@@ -19,6 +19,17 @@ namespace BuenosDias.Config
         [Tooltip("Radianes MÁXIMOS por delante de la aguja.")]
         [SerializeField, Range(0f, 6.28f)] private float zoneAheadMax = 3.1f;
 
+        [Header("Anti-mash")]
+        [Tooltip("Segundos, desde que se abre la puerta, en los que el aro IGNORA el " +
+                 "botón. El timbre y el QTE son el mismo botón: quien insiste " +
+                 "tocando varias veces tenía un toque sobrante que caía justo cuando " +
+                 "abrían y erraba el primer eslabón sin querer.\n\n" +
+                 "Solo el PRIMER eslabón: entre eslabones ya está la pausa de la " +
+                 "réplica, que se traga los rebotes.\n\n" +
+                 "No se pierde ningún acierto válido mientras quede por debajo de " +
+                 "zoneAheadMin / velocidad máxima de la aguja (hoy 1.25 / 3.05 ≈ 0.41 s).")]
+        [SerializeField, Range(0f, 0.5f)] private float openingGraceSeconds = 0.25f;
+
         [Header("Zona perfecta")]
         [Tooltip("Dónde empieza la zona perfecta, como fracción del ancho de la buena.")]
         [SerializeField, Range(0f, 1f)] private float perfectStart = 0.32f;
@@ -158,6 +169,9 @@ namespace BuenosDias.Config
 
         /// <summary>Radianes mínimos por delante a los que aparece la zona.</summary>
         public float ZoneAheadMin => zoneAheadMin;
+
+        /// <summary>Segundos al abrirse la puerta en los que el aro ignora el botón.</summary>
+        public float OpeningGraceSeconds => openingGraceSeconds;
 
         /// <summary>Radianes máximos por delante a los que aparece la zona.</summary>
         public float ZoneAheadMax => zoneAheadMax;
